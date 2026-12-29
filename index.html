@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBB 재고파악</title>
+<meta name="claude:search" content="냉장고 재고 표 사진을 여러 장 올리면 AI가 품목별 기준 수량과 현재 수량을 읽어 표로 만들고, 고쳐서 날짜별로 저장한 뒤 부족한 만큼 발주 목록을 보여 주는 도구입니다. 가게 재고 관리, 발주 추천 도우미, 재고 체크 앱과 비슷합니다. 밝은 카드형 화면이며 컴퓨터와 폰 모두에서 씁니다.">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a66;--line:#e3e1da;--acc:#c8402a;--acc2:#2a6fc8;--ok:#2e7d4f;--warn:#b7791f;--warnbg:#fff6e0}
+@media (prefers-color-scheme:dark){:root{--bg:#171715;--card:#222220;--ink:#f1f0ec;--mute:#a3a29c;--line:#37362f;--acc:#ef6a52;--acc2:#6aa6ef;--ok:#5cbf86;--warn:#e0aa4e;--warnbg:#3a2f14}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px 16px 8px;max-width:960px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.editbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.editbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h1{font-size:20px;margin:0 0 4px}
+header p{margin:0;color:var(--mute);font-size:13px}
+nav{max-width:960px;margin:8px auto 0;padding:0 16px;display:flex;gap:6px;flex-wrap:wrap}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{max-width:960px;margin:0 auto;padding:12px 16px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;background:var(--acc);color:#fff;padding:10px 16px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=date],input[type=number],input[type=text]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.on{border-color:var(--acc);color:var(--ink)}
+.memo-g{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-width:0;margin-left:20px}
+@media (max-width:560px){.memo-g{margin-left:0;flex-basis:100%}}
+input.memo{flex:1;min-width:0}
+.memo-box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;white-space:pre-wrap}
+.pickbar{margin:0 0 10px}
+select.pick{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 26px 5px 9px;cursor:pointer;max-width:100%}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 14px 0;max-width:720px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.modal table{table-layout:fixed}
+.modal th:nth-child(1){width:42%}
+.modal-foot{position:sticky;bottom:0;background:var(--card);padding:12px 0;margin-top:8px;border-top:1px solid var(--line)}
+.up-title{font-weight:700;margin:4px 0 8px}
+.plus{width:112px;height:112px;border:2px dashed #9b9a94;border-radius:14px;background:transparent;color:#9b9a94;font:300 48px/1 -apple-system,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.plus:hover,.plus.on{border-color:var(--ink);color:var(--ink)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumb{position:relative;width:92px;font-size:11px;color:var(--mute);text-align:center}
+.thumb img{width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.rm{position:absolute;top:3px;right:3px;width:20px;height:20px;border:0;border-radius:50%;background:#d93025;color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;padding:0 0 2px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.rm:hover{background:#b3261e}
+.st{font-size:11px;margin-top:2px}
+.st.ok{color:var(--ok)}.st.err{color:var(--acc)}
+.note{font-size:12px;color:var(--mute)}
+.warnbox{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2 input.nm{flex:1;min-width:0}
+h2 .btn{flex:none;white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--mute);font-weight:500;text-align:left;padding:4px 4px}
+td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:middle}
+.editing td{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.editing td input{cursor:text;-webkit-user-select:text;user-select:text}
+td .x{cursor:pointer}
+.ro{font-weight:500}
+.sheet-t{font-weight:700}
+td input[type=number]{width:64px}
+td input.nm{width:100%;min-width:110px}
+tr.unsure td{background:var(--warnbg)}
+.need{font-weight:700;color:var(--acc)}
+.zero{color:var(--mute)}
+tr.dragging td{opacity:.6;background:var(--bg)}
+.raw{font-size:11px;color:var(--mute)}
+.cv{display:inline-block;min-width:34px;text-align:center;border-radius:6px;padding:2px 8px;border:1px solid transparent}
+.cv.cur-ok{background:#dcf2e2;color:#14361f;border-color:#a9d9b8}
+.cv.cur-zero{background:#fbdad5;color:#5a1710;border-color:#eba9a0}
+@media (prefers-color-scheme:dark){.cv.cur-ok{background:#1f3a2a;color:#d6f2df;border-color:#2f6a47}.cv.cur-zero{background:#4a2420;color:#fbdad5;border-color:#8a413a}}
+input.cur-ok{background:#dcf2e2;color:#14361f;border-color:#a9d9b8}
+input.cur-zero{background:#fbdad5;color:#5a1710;border-color:#eba9a0}
+@media (prefers-color-scheme:dark){input.cur-ok{background:#1f3a2a;color:#d6f2df;border-color:#2f6a47}input.cur-zero{background:#4a2420;color:#fbdad5;border-color:#8a413a}}
+.badge{display:inline-block;margin-top:2px;font-size:11px;background:var(--acc2);color:#fff;border-radius:999px;padding:0 8px}
+.x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.6 inherit;margin:8px 0 0}
+.hist{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.hist:first-child{border-top:0}
+.hide{display:none}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;margin-right:4px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (max-width:560px){td input[type=number]{width:54px}th.h-raw,td.c-raw{display:none}}
+</style>
+<header>
+  <h1>NBB 재고파악</h1>
+  <button type="button" id="edit" class="editbtn" aria-pressed="false">편집</button>
+</header>
+<nav role="tablist">
+  <button role="tab" id="t-input" aria-selected="true">금일 재고</button>
+  <button role="tab" id="t-order" aria-selected="false">부족 품목</button>
+  <button role="tab" id="t-hist" aria-selected="false">기록</button>
+</nav>
+<main>
+<section id="v-input">
+  <div class="card">
+    <div class="row" style="margin-bottom:10px"><label for="date"><b>날짜</b></label><input type="date" id="date"><span class="memo-g"><label for="memo"><b>메모</b></label><input type="text" id="memo" class="memo" maxlength="300" placeholder="내용입력"></span></div>
+    <div class="up-title">사진 업로드하기</div>
+    <button type="button" class="plus" id="drop" aria-label="사진 추가">+</button>
+    <input type="file" id="file" accept="image/*" multiple class="hide">
+    <div class="thumbs" id="thumbs"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="run" disabled>사진 분석하기</button>
+      <button class="btn sec" id="clear" disabled>사진 비우기</button>
+      <span class="note" id="runmsg"></span>
+    </div>
+  </div>
+  <div id="result"></div>
+</section>
+<section id="v-order" class="hide"></section>
+<section id="v-hist" class="hide"></section>
+</main>
+
+<script>
+/* ===== 단독 실행용 보조 코드 =====
+   Claude 밖(내 컴퓨터/폰의 브라우저)에서 열 때만 동작합니다. 기록은 이 브라우저의 localStorage에 저장하고,
+   사진 분석은 내가 고른 서비스(Gemini 또는 Claude)의 API 키로 직접 호출합니다. (Claude 안에서 열면 이 코드는 쓰이지 않습니다.) */
+(function(){
+  if(window.claude&&window.claude.use)return;
+  var CLAUDE_MODEL='claude-sonnet-5-5';
+  var GEMINI_MODEL='gemini-flash-latest';
+  var DB_KEY='nbb_db_v1',PROV_KEY='nbb_provider',KEY_PREFIX='nbb_key_';
+  var SEED_DATA={"master/items": {"sheetOrder": ["2층 냉장고(1)", "2층 냉장고(2-1)", "2층 냉장고(2-2)", "2층 냉장고(3)", "1층 냉장고", "1층 냉동고"], "sheets": [{"items": [{"aliases": ["콜라 (음료 캔)"], "base": 3, "name": "캔 콜라"}, {"aliases": ["제로콜라 (음료 캔)"], "base": 3, "name": "캔 콜라 제로"}, {"aliases": ["사이다 (음료 캔)"], "base": 3, "name": "캔 사이다"}, {"aliases": ["제로사이다 (음료 캔)"], "base": 3, "name": "캔 사이다 제로"}, {"aliases": ["생수 (음료 캔)"], "base": 2, "name": "생수"}, {"aliases": ["오렌지주스 (음료 캔)"], "base": 1, "name": "오렌지주스"}, {"aliases": [], "base": 1, "name": "콜라 (시럽)"}, {"aliases": [], "base": 1, "name": "제로콜라 (시럽)"}, {"aliases": [], "base": 1, "name": "사이다 (시럽)"}, {"aliases": [], "base": 1, "name": "제로사이다 (시럽)"}, {"aliases": [], "base": 1, "name": "탐스타인제로 (시럽)"}, {"aliases": ["탄산가스 (시럽)"], "base": 1, "name": "탄산가스"}, {"aliases": [], "base": 1, "name": "커피 (1층 냉장)"}, {"aliases": ["캐오마일 (2층 실온)"], "base": 1, "name": "캐모마일 (2층 실온)"}, {"aliases": [], "base": 1, "name": "캐오마일 (2층 실온)"}], "name": "2층 냉장고(1)"}, {"items": [{"aliases": [], "base": 8, "name": "새우패티"}, {"aliases": [], "base": 4, "name": "치킨패티"}, {"aliases": ["벌크패티(불명확)"], "base": 3, "name": "밸류패티"}, {"aliases": [], "base": 10, "name": "소형패티"}, {"aliases": [], "base": 4, "name": "너겟"}, {"aliases": [], "base": 2, "name": "텐더"}, {"aliases": [], "base": 3, "name": "계란"}, {"aliases": ["치킨봉(3미2봉)"], "base": 4, "name": "치킨봉"}, {"aliases": [], "base": 4, "name": "치킨윙"}, {"aliases": [], "base": 2, "name": "치즈스틱"}, {"aliases": ["미니런(불명확)"], "base": 2, "name": "어니언링"}, {"aliases": [], "base": 2, "name": "해시브라운"}, {"aliases": [], "base": 2, "name": "새우볼"}, {"aliases": [], "base": 2, "name": "새우살"}, {"aliases": [], "base": 4, "name": "베이컨"}, {"aliases": [], "base": 1, "name": "고구마"}, {"aliases": ["슈츄러스"], "base": 1, "name": "츄러스"}, {"aliases": ["모짜"], "base": 3, "name": "모짜패티"}, {"aliases": ["버거번"], "base": 22, "name": "버거번(판)"}, {"aliases": ["쌀번"], "base": 30, "name": "브리오슈번(봉투)"}, {"aliases": ["K카츠(불명확)"], "base": 1, "name": "K카츠"}, {"aliases": ["새우특가(불명확)"], "base": 2, "name": "새우튀김"}, {"aliases": [], "base": 3, "name": "맥앤치즈"}, {"aliases": [], "base": 20, "name": "냉동감자"}, {"aliases": [], "base": 10, "name": "와플치킨"}, {"aliases": ["일반패티(불명확)"], "base": 20, "name": "일반패티"}, {"aliases": [], "base": 3, "name": "벌크패티(불명확)"}], "name": "1층 냉동고"}, {"items": [{"aliases": [], "base": 3, "name": "머스타드마요"}, {"aliases": [], "base": 2, "name": "NBB소스"}, {"aliases": [], "base": 5, "name": "불고기소스"}, {"aliases": [], "base": 1, "name": "허니머스타드"}, {"aliases": [], "base": 2, "name": "데리야끼"}, {"aliases": [], "base": 2, "name": "치폴레"}, {"aliases": [], "base": 1, "name": "블랙페퍼"}, {"aliases": [], "base": 4, "name": "스모크할라피뇨"}, {"aliases": ["올인원(토마토)"], "base": 5, "name": "올인원"}, {"aliases": [], "base": 1, "name": "화이트머쉬룸"}, {"aliases": [], "base": 3, "name": "슈가버터"}, {"aliases": ["김바스"], "base": 1, "name": "감바스"}, {"aliases": [], "base": 3, "name": "스모크마요"}, {"aliases": [], "base": 1, "name": "레몬크림"}, {"aliases": [], "base": 2, "name": "바베큐"}, {"aliases": [], "base": 2, "name": "케찹"}, {"aliases": [], "base": 2, "name": "마요네즈"}, {"aliases": [], "base": 5, "name": "올인원(토마토)"}, {"aliases": [], "base": 1, "name": "김바스"}], "name": "2층 냉장고(2-1)"}, {"items": [{"aliases": ["케찹 (실온)"], "base": 1, "name": "케찹"}, {"aliases": ["머스타드 (실온)"], "base": 1, "name": "머스타드"}, {"aliases": ["메이플시럽(?)"], "base": 1, "name": "메이플시럽"}, {"aliases": ["어니언시드닝(?)"], "base": 1, "name": "어니언시즈닝"}, {"aliases": ["화이트치즈 (New)"], "base": 2, "name": "화이트치즈"}, {"aliases": [], "base": 1, "name": "할라피뇨"}, {"aliases": [], "base": 1, "name": "피클"}, {"aliases": [], "base": 1, "name": "올리브"}, {"aliases": [], "base": 1, "name": "풀드포크"}, {"aliases": [], "base": 4, "name": "치즈"}, {"aliases": [], "base": 1, "name": "치즈가루"}, {"aliases": [], "base": 1, "name": "스위트칠리"}, {"aliases": [], "base": 1, "name": "시저"}, {"aliases": [], "base": 1, "name": "이탈리안"}, {"aliases": [], "base": 1, "name": "양배추"}, {"aliases": [], "base": 1, "name": "토마토"}, {"aliases": [], "base": 1, "name": "양파"}, {"aliases": [], "base": 1, "name": "적채"}, {"aliases": [], "base": 1, "name": "양상추"}, {"aliases": [], "base": 1, "name": "방토"}, {"aliases": [], "base": 1, "name": "케찹 (실온)"}, {"aliases": [], "base": 1, "name": "머스타드 (실온)"}, {"aliases": [], "base": 1, "name": "메이플시럽(?)"}, {"aliases": [], "base": 1, "name": "어니언시드닝(?)"}, {"aliases": [], "base": 2, "name": "화이트치즈 (New)"}], "name": "2층 냉장고(2-2)"}, {"items": [{"aliases": [], "base": 1, "name": "해동: 새우살"}, {"aliases": [], "base": 2, "name": "베이컨"}, {"aliases": ["슬라이스치즈(파란 글씨, 불명확)"], "base": 3, "name": "맥앤치즈"}, {"aliases": [], "base": 2, "name": "깻잎"}, {"aliases": ["냉통"], "base": 2, "name": "깻잎(냉동)"}, {"aliases": [], "base": 1, "name": "할라피뇨"}, {"aliases": [], "base": 1, "name": "피클"}, {"aliases": ["을지보(불명)"], "base": 1, "name": "올리브"}, {"aliases": [], "base": 1, "name": "폴드포크"}, {"aliases": [], "base": 4, "name": "치즈"}, {"aliases": [], "base": 1, "name": "화이트치즈"}, {"aliases": [], "base": 1, "name": "치즈가루"}, {"aliases": [], "base": 5, "name": "양상추"}, {"aliases": [], "base": 1, "name": "방토"}, {"aliases": [], "base": 1, "name": "토마토"}, {"aliases": [], "base": 1, "name": "양파"}, {"aliases": [], "base": 1, "name": "적채"}, {"aliases": [], "base": 1, "name": "양배추"}, {"aliases": [], "base": 3, "name": "머스마요"}, {"aliases": [], "base": 2, "name": "NBB"}, {"aliases": [], "base": 2, "name": "불고기"}, {"aliases": [], "base": 3, "name": "슬라이스치즈(파란 글씨, 불명확)"}, {"aliases": [], "base": 2, "name": "냉통"}, {"aliases": [], "base": 1, "name": "을지보(불명)"}], "name": "1층 냉장고"}, {"items": [{"aliases": ["사우파세티(불명)"], "base": 4, "name": "새우패티"}, {"aliases": [], "base": 5, "name": "치킨패티"}, {"aliases": ["뱅큐패티(불명)"], "base": 2, "name": "밸류패티"}, {"aliases": ["소형패티(불명)"], "base": 5, "name": "소형패티"}, {"aliases": [], "base": 2, "name": "너겟"}, {"aliases": [], "base": 1, "name": "텐더"}, {"aliases": [], "base": 2, "name": "베이컨"}, {"aliases": ["치킨봉(불명)"], "base": 1, "name": "치킨봉"}, {"aliases": ["치킨윙(불명)"], "base": 1, "name": "치킨윙"}, {"aliases": ["치즈스틱(불명)"], "base": 2, "name": "치즈스틱"}, {"aliases": ["고녀언덕(불명)"], "base": 2, "name": "어니언링"}, {"aliases": [], "base": 2, "name": "해쉬브라운"}, {"aliases": [], "base": 2, "name": "새우볼"}, {"aliases": ["버크셔(불명)"], "base": 2, "name": "버크셔"}, {"aliases": [], "base": 1, "name": "새우살"}, {"aliases": ["맥앤치즈(불명, 빨간 동그라미)"], "base": 4, "name": "맥앤치즈"}, {"aliases": [], "base": 2, "name": "계란"}, {"aliases": ["새우튀김(불명)"], "base": 1, "name": "새우튀김"}, {"aliases": ["깻잎페스토(불명)"], "base": 1, "name": "깻잎페스토"}, {"aliases": ["묵째(불명)"], "base": 2, "name": "모찌"}, {"aliases": [], "base": 1, "name": "고구마"}, {"aliases": [], "base": 1, "name": "츄러스"}, {"aliases": [], "base": 20, "name": "냉동감자"}, {"aliases": ["브리오슈(불명)"], "base": 30, "name": "브리오슈 번"}, {"aliases": [], "base": 10, "name": "와플치킨"}, {"aliases": [], "base": 10, "name": "일반패티"}, {"aliases": [], "base": 4, "name": "사우파세티(불명)"}, {"aliases": [], "base": 2, "name": "뱅큐패티(불명)"}, {"aliases": [], "base": 5, "name": "소형패티(불명)"}, {"aliases": [], "base": 1, "name": "치킨봉(불명)"}, {"aliases": [], "base": 1, "name": "치킨윙(불명)"}, {"aliases": [], "base": 2, "name": "치즈스틱(불명)"}, {"aliases": [], "base": 2, "name": "고녀언덕(불명)"}, {"aliases": [], "base": 2, "name": "버크셔(불명)"}, {"aliases": [], "base": 4, "name": "맥앤치즈(불명, 빨간 동그라미)"}, {"aliases": [], "base": 1, "name": "새우튀김(불명)"}, {"aliases": [], "base": 1, "name": "깻잎페스토(불명)"}, {"aliases": [], "base": 2, "name": "묵째(불명)"}, {"aliases": [], "base": 30, "name": "브리오슈(불명)"}], "name": "2층 냉장고(3)"}]}, "stock/2026-12-29": {"date": "2026-12-29", "memo": "첫 데이터 12.29", "savedAt": 1798544204774, "sheets": [{"items": [{"base": 3, "cur": 4, "isNew": false, "name": "캔 콜라 ", "raw": "3+1", "read": "콜라 (음료 캔)", "unsure": false}, {"base": 3, "cur": 4, "isNew": false, "name": "캔 콜라 제로 ", "raw": "3+1", "read": "제로콜라 (음료 캔)", "unsure": false}, {"base": 3, "cur": 3, "isNew": false, "name": "캔 사이다 ", "raw": "3", "read": "사이다 (음료 캔)", "unsure": false}, {"base": 3, "cur": 3, "isNew": false, "name": "캔 사이다 제로", "raw": "3", "read": "제로사이다 (음료 캔)", "unsure": false}, {"base": 2, "cur": 0, "isNew": false, "name": "생수 ", "raw": "2-2", "read": "생수 (음료 캔)", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "오렌지주스 ", "raw": "1", "read": "오렌지주스 (음료 캔)", "unsure": true}, {"base": 1, "cur": 0, "isNew": false, "name": "콜라 (시럽)", "raw": "1-1", "read": "콜라 (시럽)", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "제로콜라 (시럽)", "raw": "1+1", "read": "제로콜라 (시럽)", "unsure": false}, {"base": 1, "cur": 0, "isNew": false, "name": "사이다 (시럽)", "raw": "1-1", "read": "사이다 (시럽)", "unsure": false}, {"base": 1, "cur": 0, "isNew": false, "name": "제로사이다 (시럽)", "raw": "1-1", "read": "제로사이다 (시럽)", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "탐스타인제로 (시럽)", "raw": "1+1", "read": "탐스타인제로 (시럽)", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "탄산가스 ", "raw": "1+1", "read": "탄산가스 (시럽)", "unsure": false}, {"base": 1, "cur": 7, "isNew": false, "name": "커피 (1층 냉장)", "raw": "1+6", "read": "커피 (1층 냉장)", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "캐모마일 (2층 실온)", "raw": "1", "read": "캐오마일 (2층 실온)", "unsure": true}], "known": true, "missing": [], "name": "2층 냉장고(1)", "notes": "이대로 순장 채워주세요 (우측 상단 메모, 일부 불확실). 하단: <1층 냉장> 커피 1+6, <2층 실온> 캐오마일 1"}, {"items": [{"base": 3, "cur": 3, "isNew": false, "name": "머스타드마요", "raw": "3", "read": "머스타드마요", "unsure": false}, {"base": 2, "cur": 3, "isNew": false, "name": "NBB소스", "raw": "2+1", "read": "NBB소스", "unsure": false}, {"base": 5, "cur": 3, "isNew": false, "name": "불고기소스", "raw": "5-2", "read": "불고기소스", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "허니머스타드", "raw": "1", "read": "허니머스타드", "unsure": false}, {"base": 2, "cur": 4, "isNew": false, "name": "데리야끼", "raw": "2+2 (품명 '데리 …' 줄 그어 지우고 '야끼'로 수정)", "read": "데리야끼", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "치폴레", "raw": "2", "read": "치폴레", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "블랙페퍼", "raw": "1", "read": "블랙페퍼", "unsure": false}, {"base": 4, "cur": 4, "isNew": false, "name": "스모크할라피뇨", "raw": "4 (품명 '스모크 ~~갈릭~~ 할라피뇨')", "read": "스모크할라피뇨", "unsure": true}, {"base": 5, "cur": 5, "isNew": false, "name": "올인원", "raw": "5 (품명 '올인원', 줄 그어 지운 글자 아래 'Tomato')", "read": "올인원(토마토)", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "화이트머쉬룸", "raw": "1", "read": "화이트머쉬룸", "unsure": false}, {"base": 3, "cur": 3, "isNew": false, "name": "슈가버터", "raw": "3", "read": "슈가버터", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "감바스", "raw": "1", "read": "김바스", "unsure": true}, {"base": 3, "cur": 3, "isNew": false, "name": "스모크마요", "raw": "3", "read": "스모크마요", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "레몬크림", "raw": "1", "read": "레몬크림", "unsure": false}, {"base": 2, "cur": 2, "isNew": false, "name": "바베큐", "raw": "2", "read": "바베큐", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "케찹", "raw": "2", "read": "케찹", "unsure": false}, {"base": 2, "cur": 3, "isNew": false, "name": "마요네즈", "raw": "2+1", "read": "마요네즈", "unsure": true}], "known": true, "missing": [], "name": "2층 냉장고(2-1)", "notes": "표 오른쪽 및 아래 여백에 추가로 손글씨 기재된 품목이 있음 (스모크마요 3, 레몬크림 1, 바베큐 2, 케찹 2, 마요네즈 2+1)"}, {"items": [{"base": 1, "cur": 2, "isNew": false, "name": "케찹 ", "raw": "1+1", "read": "케찹 (실온)", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "머스타드 ", "raw": "1", "read": "머스타드 (실온)", "unsure": false}, {"base": 1, "cur": 0, "isNew": false, "name": "메이플시럽", "raw": "1-1", "read": "메이플시럽(?)", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "어니언시즈닝", "raw": "1 Box / 1", "read": "어니언시드닝(?)", "unsure": true}, {"base": 2, "cur": 1, "isNew": false, "name": "화이트치즈 ", "raw": "2-1", "read": "화이트치즈 (New)", "unsure": false}, {"base": 1, "cur": 3, "isNew": false, "name": "할라피뇨", "raw": "1+2", "read": "할라피뇨", "unsure": false}, {"base": 1, "cur": 4, "isNew": false, "name": "피클", "raw": "1+3", "read": "피클", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "올리브", "raw": "H1", "read": "올리브", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "풀드포크", "raw": "1+1", "read": "풀드포크", "unsure": true}, {"base": 4, "cur": 10, "isNew": false, "name": "치즈", "raw": "4+6", "read": "치즈", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "치즈가루", "raw": "1+1", "read": "치즈가루", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "스위트칠리", "raw": "1", "read": "스위트칠리", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "시저", "raw": "1", "read": "시저", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "이탈리안", "raw": "1+1 Box", "read": "이탈리안", "unsure": false}, {"base": 1, "cur": 3, "isNew": false, "name": "양배추", "raw": "1+2", "read": "양배추", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "토마토", "raw": "1+1", "read": "토마토", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "양파", "raw": "1 (겹쳐 쓴 흔적)", "read": "양파", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "적채", "raw": "1", "read": "적채", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "양상추", "raw": "1+1", "read": "양상추", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "방토", "raw": "1+1", "read": "방토", "unsure": true}], "known": true, "missing": [], "name": "2층 냉장고(2-2)", "notes": "우측 상단: '이대로 수량 채워주세요' (별표 표시). 우측 상단 칸에 '메이플시럽' 1-1 (불확실). 어니언시드닝 옆 '1 Box' 표기. 이탈리안 옆 'Box' 표기. 하단 '양상추(?)/방토' 부분은 글씨가 겹쳐 있음."}, {"items": [{"base": 4, "cur": 0, "isNew": false, "name": "새우패티", "raw": "4-4", "read": "사우파세티(불명)", "unsure": true}, {"base": 5, "cur": 10, "isNew": false, "name": "치킨패티", "raw": "5+5", "read": "치킨패티", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "밸류패티", "raw": "2", "read": "뱅큐패티(불명)", "unsure": true}, {"base": 5, "cur": 0, "isNew": false, "name": "소형패티", "raw": "5-5", "read": "소형패티(불명)", "unsure": true}, {"base": 2, "cur": 0, "isNew": false, "name": "너겟", "raw": "2-2", "read": "너겟", "unsure": false}, {"base": 1, "cur": 2, "isNew": false, "name": "텐더", "raw": "1+1", "read": "텐더", "unsure": false}, {"base": 2, "cur": 2, "isNew": false, "name": "베이컨", "raw": "2", "read": "베이컨", "unsure": false}, {"base": 1, "cur": 3, "isNew": false, "name": "치킨봉", "raw": "1+2", "read": "치킨봉(불명)", "unsure": true}, {"base": 1, "cur": 5, "isNew": false, "name": "치킨윙", "raw": "1+4", "read": "치킨윙(불명)", "unsure": true}, {"base": 2, "cur": 4, "isNew": false, "name": "치즈스틱", "raw": "2+2", "read": "치즈스틱(불명)", "unsure": true}, {"base": 2, "cur": 4, "isNew": false, "name": "어니언링", "raw": "2+2", "read": "고녀언덕(불명)", "unsure": true}, {"base": 2, "cur": 6, "isNew": false, "name": "해쉬브라운", "raw": "2+4", "read": "해쉬브라운", "unsure": false}, {"base": 2, "cur": 0, "isNew": false, "name": "새우볼", "raw": "2-2", "read": "새우볼", "unsure": true}, {"base": 2, "cur": 0, "isNew": false, "name": "버크셔", "raw": "2-2", "read": "버크셔(불명)", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "새우살", "raw": "1", "read": "새우살", "unsure": false}, {"base": 4, "cur": 2, "isNew": false, "name": "맥앤치즈", "raw": "4-2", "read": "맥앤치즈(불명, 빨간 동그라미)", "unsure": true}, {"base": 2, "cur": 8, "isNew": false, "name": "계란", "raw": "2+6", "read": "계란", "unsure": false}, {"base": 1, "cur": 0, "isNew": false, "name": "새우튀김", "raw": "1-1", "read": "새우튀김(불명)", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "깻잎페스토", "raw": "1+1", "read": "깻잎페스토(불명)", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "모찌", "raw": "2", "read": "묵째(불명)", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "고구마", "raw": "1+1", "read": "고구마", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "츄러스", "raw": "1", "read": "츄러스", "unsure": false}, {"base": 20, "cur": 6, "isNew": false, "name": "냉동감자", "raw": "20-14", "read": "냉동감자", "unsure": true}, {"base": 30, "cur": 20, "isNew": false, "name": "브리오슈 번", "raw": "30-10 (1Box)", "read": "브리오슈(불명)", "unsure": true}, {"base": 10, "cur": 30, "isNew": false, "name": "와플치킨", "raw": "10+20", "read": "와플치킨", "unsure": true}, {"base": 10, "cur": 6, "isNew": false, "name": "일반패티", "raw": "10-4", "read": "일반패티", "unsure": false}], "known": true, "missing": [], "name": "2층 냉장고(3)", "notes": "이대로 수강 채워주세요(오른쪽 위 메모, 별표 표시). 제목 아래 불릿 메모 2줄은 판독 불가(\"다임기름 점검\" 비슷하게 보임). 냉동감자 줄 아래 \"(1Box)\" 표기가 있음."}, {"items": [{"base": 1, "cur": 1, "isNew": false, "name": "해동: 새우살", "raw": "1", "read": "해동: 새우살", "unsure": true}, {"base": 2, "cur": 3, "isNew": false, "name": "베이컨", "raw": "2+1", "read": "베이컨", "unsure": false}, {"base": 3, "cur": 3, "isNew": false, "name": "맥앤치즈", "raw": "3", "read": "슬라이스치즈(파란 글씨, 불명확)", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "깻잎", "raw": "2", "read": "깻잎", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "깻잎(냉동)", "raw": "2", "read": "냉통", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "할라피뇨", "raw": "1", "read": "할라피뇨", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "피클", "raw": "1", "read": "피클", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "올리브", "raw": "1", "read": "을지보(불명)", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "폴드포크", "raw": "1", "read": "폴드포크", "unsure": false}, {"base": 4, "cur": 4, "isNew": false, "name": "치즈", "raw": "4", "read": "치즈", "unsure": false}, {"base": 1, "cur": 0, "isNew": false, "name": "화이트치즈", "raw": "1-1", "read": "화이트치즈", "unsure": true}, {"base": 1, "cur": 1, "isNew": false, "name": "치즈가루", "raw": "1", "read": "치즈가루", "unsure": false}, {"base": 5, "cur": 3, "isNew": false, "name": "양상추", "raw": "5-2", "read": "양상추", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "방토", "raw": "1", "read": "방토", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "토마토", "raw": "1", "read": "토마토", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "양파", "raw": "1", "read": "양파", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "적채", "raw": "1", "read": "적채", "unsure": false}, {"base": 1, "cur": 1, "isNew": false, "name": "양배추", "raw": "1", "read": "양배추", "unsure": false}, {"base": 3, "cur": 4, "isNew": false, "name": "머스마요", "raw": "3+1", "read": "머스마요", "unsure": true}, {"base": 2, "cur": 4, "isNew": false, "name": "NBB", "raw": "2+2", "read": "NBB", "unsure": false}, {"base": 2, "cur": 5, "isNew": false, "name": "불고기", "raw": "2+3", "read": "불고기", "unsure": false}], "known": true, "missing": [], "name": "1층 냉장고", "notes": "※ 다머지 소스류 1봉씩 보유 (나머지 소스류 1봉씩 보유로 추정). 우측 상단 '아래로 수량 채우기' 비슷한 메모는 글씨가 가려져 불확실. 냉장/냉동 칸에 '깻잎 2 | 냉통 2' 표기(빨간 글씨)"}, {"items": [{"base": 8, "cur": 10, "isNew": false, "name": "새우패티", "raw": "8+2", "read": "새우패티", "unsure": false}, {"base": 4, "cur": 3, "isNew": false, "name": "치킨패티", "raw": "4-1", "read": "치킨패티", "unsure": false}, {"base": 3, "cur": 3, "isNew": false, "name": "밸류패티", "raw": "3", "read": "벌크패티(불명확)", "unsure": true}, {"base": 10, "cur": 4, "isNew": false, "name": "소형패티", "raw": "10-6", "read": "소형패티", "unsure": true}, {"base": 4, "cur": 3, "isNew": false, "name": "너겟", "raw": "4-1", "read": "너겟", "unsure": false}, {"base": 2, "cur": 2, "isNew": false, "name": "텐더", "raw": "2", "read": "텐더", "unsure": false}, {"base": 3, "cur": 3, "isNew": false, "name": "계란", "raw": "3", "read": "계란", "unsure": false}, {"base": 4, "cur": 5, "isNew": false, "name": "치킨봉", "raw": "4+1", "read": "치킨봉(3미2봉)", "unsure": true}, {"base": 4, "cur": 5, "isNew": false, "name": "치킨윙", "raw": "4+1", "read": "치킨윙", "unsure": false}, {"base": 2, "cur": 2, "isNew": false, "name": "치즈스틱", "raw": "2", "read": "치즈스틱", "unsure": false}, {"base": 2, "cur": 2, "isNew": false, "name": "어니언링", "raw": "2", "read": "미니런(불명확)", "unsure": true}, {"base": 2, "cur": 4, "isNew": false, "name": "해시브라운", "raw": "2+2", "read": "해시브라운", "unsure": true}, {"base": 2, "cur": 0, "isNew": false, "name": "새우볼", "raw": "2-2", "read": "새우볼", "unsure": false}, {"base": 2, "cur": 2, "isNew": false, "name": "새우살", "raw": "2", "read": "새우살", "unsure": false}, {"base": 4, "cur": 4, "isNew": false, "name": "베이컨", "raw": "4", "read": "베이컨", "unsure": false}, {"base": 1, "cur": 3, "isNew": false, "name": "고구마", "raw": "1+2", "read": "고구마", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "츄러스", "raw": "1+1", "read": "슈츄러스", "unsure": true}, {"base": 3, "cur": 2, "isNew": false, "name": "모짜패티", "raw": "3-1", "read": "모짜", "unsure": false}, {"base": 22, "cur": 22, "isNew": false, "name": "버거번(판)", "raw": "Box 22", "read": "버거번", "unsure": true}, {"base": 30, "cur": 15, "isNew": false, "name": "브리오슈번(봉투)", "raw": "30(1box) -15", "read": "쌀번", "unsure": true}, {"base": 1, "cur": 2, "isNew": false, "name": "K카츠", "raw": "1+1", "read": "K카츠(불명확)", "unsure": true}, {"base": 2, "cur": 2, "isNew": false, "name": "새우튀김", "raw": "2", "read": "새우특가(불명확)", "unsure": true}, {"base": 3, "cur": 2, "isNew": false, "name": "맥앤치즈", "raw": "3-1", "read": "맥앤치즈", "unsure": false}, {"base": 20, "cur": 14, "isNew": false, "name": "냉동감자", "raw": "20-6", "read": "냉동감자", "unsure": false}, {"base": 10, "cur": 13, "isNew": false, "name": "와플치킨", "raw": "10+3", "read": "와플치킨", "unsure": false}, {"base": 20, "cur": 9, "isNew": false, "name": "일반패티", "raw": "20-11", "read": "일반패티(불명확)", "unsure": true}], "known": true, "missing": [], "name": "1층 냉동고", "notes": "우측 상단: \"이대로 수량 채워주세요.\" (별표 표시). 버거번/쌀번 칸: Box, 30(1box). 하단 줄은 냉동감자, 와플치킨, 일반T대티(품목명 일부 불분명)"}]}};
+  (function(){try{if(!localStorage.getItem('nbb_seeded')){var o=JSON.parse(localStorage.getItem(DB_KEY)||'{}');Object.keys(SEED_DATA).forEach(function(k){if(!(k in o))o[k]=SEED_DATA[k]});localStorage.setItem(DB_KEY,JSON.stringify(o));localStorage.setItem('nbb_seeded','1')}}catch(e){}})();
+  function load(){try{return JSON.parse(localStorage.getItem(DB_KEY)||'{}')}catch(e){return {}}}
+  function save(o){localStorage.setItem(DB_KEY,JSON.stringify(o))}
+  function clone(v){return JSON.parse(JSON.stringify(v))}
+  var db={
+    doc:function(path){return{
+      get:async function(){var o=load();var has=Object.prototype.hasOwnProperty.call(o,path);return{exists:has,data:function(){return has?clone(o[path]):undefined}}},
+      set:async function(v){var o=load();o[path]=clone(v);save(o)},
+      delete:async function(){var o=load();delete o[path];save(o)}}},
+    collection:function(path){return{get:async function(){var o=load(),docs=[];
+      Object.keys(o).forEach(function(k){if(k.indexOf(path+'/')===0&&k.slice(path.length+1).indexOf('/')<0){var v=o[k];docs.push({data:function(){return clone(v)}})}});
+      return{docs:docs}}}}
+  };
+  function provider(){return localStorage.getItem(PROV_KEY)||''}
+  function keyOf(p){return localStorage.getItem(KEY_PREFIX+p)||''}
+  function askKey(msg){return new Promise(function(res,rej){
+    var bg=document.createElement('div');bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px';
+    var box=document.createElement('div');box.style.cssText='background:#fff;color:#1d1d1b;border-radius:14px;padding:18px;max-width:440px;width:100%;font:15px/1.5 -apple-system,system-ui,sans-serif';
+    function el(tag,css,txt){var e=document.createElement(tag);if(css)e.style.cssText=css;if(txt)e.textContent=txt;return e}
+    var t=el('div','font-weight:700;margin-bottom:6px','AI 사진 분석 설정');
+    var p=el('div','font-size:13px;color:#555;margin-bottom:10px',msg||'사진 분석에 쓸 AI 서비스와 API 키를 고르세요. 키는 이 기기의 브라우저에만 저장됩니다.');
+    var sel=el('select','width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font:inherit;margin-bottom:8px;box-sizing:border-box');
+    [['gemini','Google Gemini (무료 구간 있음)'],['claude','Anthropic Claude (유료)']].forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];sel.appendChild(op)});
+    sel.value=provider()||'gemini';
+    var hint=el('div','font-size:12px;color:#666;margin-bottom:8px');
+    function setHint(){hint.textContent=sel.value==='gemini'?'키 발급: aistudio.google.com 에서 "Get API key" (보통 AIza... 로 시작)':'키 발급: console.anthropic.com 의 API Keys (sk-ant-... 로 시작, 결제 수단/크레딧 필요)'}
+    setHint();sel.onchange=function(){setHint();i.value=''};
+    var i=el('input','width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font:inherit;margin-bottom:10px;box-sizing:border-box');i.type='password';i.placeholder='API 키 붙여넣기';i.autocomplete='off';
+    var r=el('div','display:flex;gap:8px;justify-content:flex-end');
+    var c=el('button','padding:8px 14px;border:1px solid #ccc;border-radius:8px;background:#fff;font:inherit;cursor:pointer','취소');
+    var o=el('button','padding:8px 14px;border:0;border-radius:8px;background:#c8402a;color:#fff;font:inherit;font-weight:600;cursor:pointer','저장');
+    function done(){document.body.removeChild(bg)}
+    c.onclick=function(){done();rej({code:'not_granted',message:'API 키 입력이 취소되었습니다'})};
+    o.onclick=function(){var v=i.value.trim();if(!v){if(keyOf(sel.value)){localStorage.setItem(PROV_KEY,sel.value);done();res(sel.value)}return}
+      localStorage.setItem(PROV_KEY,sel.value);localStorage.setItem(KEY_PREFIX+sel.value,v);done();res(sel.value)};
+    r.appendChild(c);r.appendChild(o);box.appendChild(t);box.appendChild(p);box.appendChild(sel);box.appendChild(hint);box.appendChild(i);box.appendChild(r);bg.appendChild(box);document.body.appendChild(bg);i.focus()})}
+  function b64(blob){return new Promise(function(res,rej){var f=new FileReader();f.onload=function(){res(String(f.result).split(',')[1])};f.onerror=function(){rej(new Error('이미지 읽기 실패'))};f.readAsDataURL(blob)})}
+  async function errText(resp){var tx='';try{var j=await resp.json();tx=(j.error&&j.error.message)||''}catch(e){}return tx}
+  async function callClaude(key,prompt,imgs){
+    var content=imgs.map(function(x){return{type:'image',source:{type:'base64',media_type:x.type,data:x.data}}});content.push({type:'text',text:prompt});
+    var resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:4096,messages:[{role:'user',content:content}]})});
+    if(!resp.ok)return{fail:resp,text:await errText(resp)};
+    var j=await resp.json();return{text:(j.content||[]).map(function(c){return c.text||''}).join(''),truncated:j.stop_reason==='max_tokens'}}
+  async function callGemini(key,prompt,imgs){
+    var parts=imgs.map(function(x){return{inline_data:{mime_type:x.type,data:x.data}}});parts.push({text:prompt});
+    var resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GEMINI_MODEL+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+    if(!resp.ok)return{fail:resp,text:await errText(resp)};
+    var j=await resp.json();var cand=(j.candidates||[])[0]||{};
+    var text=((cand.content||{}).parts||[]).map(function(p){return p.text||''}).join('');
+    if(!text)throw {code:'error',message:'AI가 빈 응답을 보냈습니다'+(j.promptFeedback&&j.promptFeedback.blockReason?' ('+j.promptFeedback.blockReason+')':'')};
+    return{text:text,truncated:cand.finishReason==='MAX_TOKENS'}}
+  async function sample(input,opts){
+    opts=opts||{};var p=provider();if(!p||!keyOf(p)){p=await askKey()}
+    var imgs=[];for(var n=0;n<(opts.images||[]).length;n++){var bl=opts.images[n];imgs.push({type:bl.type||'image/jpeg',data:await b64(bl)})}
+    var r;
+    try{r=p==='gemini'?await callGemini(keyOf(p),String(input),imgs):await callClaude(keyOf(p),String(input),imgs)}
+    catch(e){if(e&&e.code)throw e;throw {code:'network',message:'인터넷 연결을 확인하세요'}}
+    if(r.fail){var st=r.fail.status;
+      if(st===401||st===403||(p==='gemini'&&st===400&&/API key/i.test(r.text||''))){localStorage.removeItem(KEY_PREFIX+p);throw {code:'auth',message:'API 키가 올바르지 않습니다. 다시 시도하면 키를 새로 묻습니다'}}
+      if(st===429)throw {code:'rate_limited',message:'요청 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요'};
+      throw {code:'error',message:'분석 실패('+st+') '+(r.text||'')}}
+    return{text:r.text,truncated:!!r.truncated}}
+  sample.limits=async function(){return{images:true}};
+  window.claude={use:async function(n){return n==='db'?db:n==='sample'?sample:null}};
+  document.addEventListener('DOMContentLoaded',function(){
+    var b=document.createElement('button');b.textContent='AI 설정';b.style.cssText='position:fixed;right:10px;bottom:10px;font:12px system-ui;padding:5px 9px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#555;cursor:pointer;opacity:.8';
+    b.onclick=function(){askKey('AI 서비스나 키를 바꿀 수 있습니다. 키 칸을 비워 두고 저장하면 기존 키를 유지합니다.').catch(function(){})};document.body.appendChild(b)});
+})();
+</script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==='class')e.className=attrs[k];else if(k==='text')e.textContent=attrs[k];else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k])}(kids||[]).forEach(function(c){if(c!=null)e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
+  function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+
+  var state={date:today(),sheets:[],memo:''};   // sheets:[{name,notes,items:[{name,base,cur,raw,unsure}]}]
+  var running=false;
+  var filter='';
+  var editing=false;
+  var files=[];                          // {file,url,status,msg}
+  var sample=null,db=null,saved=false;
+  var master={sheets:[]};                // 등록된 품목: [{name,items:[{name,base,aliases:[]}]}]
+  var masterReady=null;
+  function norm(s){return String(s||'').replace(/\s+/g,'')}
+  function findItem(ms,name){var n=norm(name);if(!n)return null;for(var i=0;i<ms.items.length;i++){var m=ms.items[i];if(norm(m.name)===n)return m;if((m.aliases||[]).some(function(a){return norm(a)===n}))return m}return null}
+  function findMasterSheet(name,items){
+    var nn=norm(name),best=null,score=0;
+    master.sheets.forEach(function(ms){
+      if(nn&&norm(ms.name)===nn){best=ms;score=99;return}
+      if(score===99)return;
+      var hit=0;items.forEach(function(it){if(findItem(ms,it.name))hit++});
+      var sc=items.length?hit/items.length:0;
+      if(sc>score&&sc>=0.4){score=sc;best=ms}});
+    return best}
+  function sortSheets(arr){
+    var order=master.sheetOrder||master.sheets.map(function(x){return x.name});
+    var ix=function(sh){var i=order.indexOf(sh.name);return i<0?999:i};
+    return arr.map(function(x,i){return [x,i]}).sort(function(a,b){return ix(a[0])-ix(b[0])||a[1]-b[1]}).map(function(p){return p[0]})}
+  async function loadMaster(){var d=await getDb();if(!d)return;try{var s=await d.doc('master/items').get();if(s.exists&&s.data()&&s.data().sheets)master=JSON.parse(JSON.stringify(s.data()))}catch(e){}}
+  function mergeMaster(){
+    state.sheets.forEach(function(sh){
+      var ms=master.sheets.filter(function(s){return s.name===sh.name})[0];
+      if(!ms){ms={name:sh.name,items:[]};master.sheets.push(ms)}
+      var ordered=[];
+      sh.items.forEach(function(it){
+        var nm=String(it.name||'').trim();if(!nm)return;
+        var m=findItem(ms,nm);if(!m){m={name:nm,base:it.base,aliases:[]}}
+        m.base=it.base;m.aliases=m.aliases||[];
+        if(it.read&&norm(it.read)!==norm(nm)&&m.aliases.every(function(a){return norm(a)!==norm(it.read)}))m.aliases.push(it.read);
+        if(ordered.indexOf(m)<0)ordered.push(m);
+        it.isNew=false});
+      // 저장한 화면의 순서대로 등록하고, 오늘 표에 없던 등록 품목은 뒤에 둡니다
+      ms.items.forEach(function(m){if(ordered.indexOf(m)<0)ordered.push(m)});
+      ms.items=ordered;
+      sh.known=true;sh.missing=[]})}
+
+  // ---- state persistence across reloads of the page
+  function snap(){try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(function(){return {date:state.date,sheets:state.sheets,memo:state.memo}})}catch(e){}}
+
+  // ---- tabs
+  var tabs={input:$('t-input'),order:$('t-order'),hist:$('t-hist')};
+  function show(name){for(var k in tabs){tabs[k].setAttribute('aria-selected',k===name);$('v-'+k).classList.toggle('hide',k!==name)}
+    if(name==='order')renderOrder();if(name==='hist')loadHist()}
+  for(var k in tabs)(function(k){tabs[k].addEventListener('click',function(){show(k)})})(k);
+
+  $('edit').addEventListener('click',function(){editing=!editing;$('edit').textContent=editing?'편집 완료':'편집';$('edit').setAttribute('aria-pressed',String(editing));renderResult()});
+  // ---- files
+  var drop=$('drop'),fin=$('file');
+  drop.addEventListener('click',function(){fin.click()});
+  drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fin.click()}});
+  ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('on')})});
+  ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('on')})});
+  drop.addEventListener('drop',function(e){addFiles(e.dataTransfer.files)});
+  fin.addEventListener('change',function(){addFiles(fin.files);fin.value=''});
+  function addFiles(list){Array.prototype.forEach.call(list,function(f){if(!/^image\//.test(f.type))return;files.push({file:f,url:URL.createObjectURL(f),status:'',msg:''})});drawThumbs()}
+  function drawThumbs(){var t=$('thumbs');t.textContent='';files.forEach(function(f,i){
+    var kids=[h('img',{src:f.url,alt:'재고표 사진 '+(i+1)}),h('div',{class:'st '+(f.status||''),text:f.msg||(i+1)+'번'})];
+    if(!running)kids.push(h('button',{type:'button',class:'rm','aria-label':(i+1)+'번 사진 지우기',text:'×',onclick:function(){URL.revokeObjectURL(f.url);files.splice(files.indexOf(f),1);drawThumbs()}}));
+    t.appendChild(h('div',{class:'thumb'},kids))});
+    $('run').disabled=running||!files.length;$('clear').disabled=running||!files.length}
+  $('clear').addEventListener('click',function(){files.forEach(function(f){URL.revokeObjectURL(f.url)});files=[];drawThumbs();$('runmsg').textContent=''});
+  $('date').value=state.date;
+  $('date').addEventListener('change',function(){state.date=$('date').value;snap()});
+  $('memo').addEventListener('input',function(){state.memo=$('memo').value;snap()});
+
+  // ---- image shrink
+  function shrink(file){return createImageBitmap(file,{imageOrientation:'from-image'}).then(function(bm){
+    var max=1600,s=Math.min(1,max/Math.max(bm.width,bm.height));var c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+    c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+    return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('이미지 변환 실패'))},'image/jpeg',0.88)})})}
+
+  var PROMPT=[
+   '이 사진은 햄버거 가게 냉장고에 붙은 재고표(화이트보드 마커 손글씨)입니다.',
+   '각 품목은 "품목명 + 기준수량 + 차이" 형태입니다. 예: "냉동감자 20-6" → base 20, delta -6 (현재 14개). "와플치킨 10+3" → base 10, delta +3 (현재 13개). 숫자가 하나뿐이면 delta는 0입니다.',
+   '빨강/파랑/검정 글씨가 섞여 있고 지워진 자국이 많습니다. 색과 상관없이 그 품목의 최종 숫자를 읽으세요.',
+   '표 제목(예: "1층 실온", "1층 냉동", "2층 냉장")을 sheet에 적으세요. 읽을 수 없으면 사진에서 보이는 대로 짐작해 쓰되 확실하지 않으면 "제목 불명"이라고 쓰세요.',
+   '글씨가 불분명하거나 숫자가 의심스러우면 unsure를 true로 하세요. 읽을 수 없는 품목을 지어내지 마세요.',
+   '"Box", "(1box)" 같은 단위 표기나 별도 메모는 raw 또는 notes에 그대로 남기세요.',
+   '한 표 안에 소제목(예: "음료 캔", "시럽")이 있어 같은 이름의 품목이 겹치면, 품목명 앞에 소제목의 짧은 말을 붙이세요. 예: "음료 캔" 구역의 콜라 → "캔콜라", "시럽" 구역의 콜라 → "시럽콜라".',
+   '"음료 캔" 구역은 이 순서로 items에 나열하세요: 캔콜라, 캔콜라제로, 캔사이다, 캔사이다 제로, 생수, 오렌지주스. 그 밖의 구역과 표는 사진에서 위→아래, 왼쪽→오른쪽 순서로 나열하세요.',
+   '출력은 JSON 한 개만, 다른 글 없이:',
+   '{"sheet":"표 제목","notes":"표 아래/옆의 메모(없으면 빈 문자열)","items":[{"name":"품목명","base":숫자,"delta":숫자,"raw":"적힌 그대로","unsure":false}]}'
+  ].join('\n');
+
+  function buildPrompt(){
+    if(!master.sheets.length)return PROMPT;
+    var k='\n\n[이미 등록된 품목 목록] 사진의 품목이 아래 목록의 품목과 같은 것이면 sheet와 name을 아래 표기 그대로 쓰세요. 목록에 없는 품목은 적힌 그대로 쓰세요. 출력 형식은 위와 같습니다.\n';
+    master.sheets.forEach(function(s){k+=s.name+': '+s.items.map(function(i){return i.name}).join(', ')+'\n'});
+    return PROMPT+k}
+  function parseJson(t){var m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('결과를 읽지 못했습니다');return JSON.parse(m[0])}
+
+  function num(v){v=Number(v);return isFinite(v)?v:0}
+
+  $('run').addEventListener('click',async function(){
+    var btn=$('run');btn.disabled=true;$('runmsg').textContent='';running=true;drawThumbs();
+    if(!sample){var s=await claude.use('sample');if(!s){$('runmsg').textContent='이 화면에서는 사진 분석을 쓸 수 없습니다. (로그인/권한 확인)';running=false;drawThumbs();return}sample=s}
+    try{var lim=await sample.limits();if(lim&&lim.images===false){$('runmsg').textContent='이 화면에서는 이미지 분석이 꺼져 있습니다.';running=false;drawThumbs();return}}catch(e){}
+    var out=[];
+    try{await masterReady}catch(e){}
+    var prompt=buildPrompt();
+    for(var i=0;i<files.length;i++){
+      var f=files[i];f.status='';f.msg='분석 중…';drawThumbs();$('runmsg').textContent=(i+1)+' / '+files.length+' 분석 중';
+      try{
+        var blob=await shrink(f.file);
+        var r=await sample(prompt,{images:[blob],modelTier:'default',cache:false});
+        var j=parseJson(r.text);
+        var items=(j.items||[]).map(function(it){var b=num(it.base),d=num(it.delta);var nm=String(it.name||'').trim();return {name:nm,read:nm,base:b,cur:b+d,raw:String(it.raw||''),unsure:!!it.unsure,isNew:false}}).filter(function(it){return it.name});
+        var ms=findMasterSheet(j.sheet,items);
+        items.forEach(function(it){var m=ms?findItem(ms,it.name):null;if(m)it.name=m.name;it.isNew=!!ms&&!m});
+        if(ms){var ix=function(it){var m=findItem(ms,it.name);return m?ms.items.indexOf(m):-1};
+          items=items.filter(function(it){return ix(it)>=0}).sort(function(a,b){return ix(a)-ix(b)}).concat(items.filter(function(it){return ix(it)<0}))}
+        var seen={};items.forEach(function(it){seen[norm(it.name)]=1});
+        var missing=ms?ms.items.filter(function(m){return !seen[norm(m.name)]}).map(function(m){return m.name}):[];
+        out.push({name:ms?ms.name:String(j.sheet||'표 '+(i+1)).trim(),notes:'',items:items,missing:missing,known:!!ms});
+        f.status='ok';f.msg=items.length+'개 품목';
+      }catch(e){f.status='err';f.msg='실패: '+((e&&e.message)||'오류').slice(0,24)}
+      drawThumbs();
+    }
+    if(out.length){state.sheets=sortSheets(out);saved=false;snap();renderResult()}
+    $('runmsg').textContent=out.length?'분석 완료. 아래에서 틀린 숫자를 고쳐 주세요.':'분석에 실패했습니다. 다시 시도해 주세요.';
+    running=false;drawThumbs();
+  });
+
+  // ---- result table
+  function shortage(it){return Math.max(0,it.base-it.cur)}
+  function renderResult(){
+    var box=$('result');box.textContent='';box.classList.toggle('editing',editing);
+    if(!state.sheets.length)return;
+    if(filter&&!state.sheets.some(function(s){return s.name===filter}))filter='';
+    var sel=h('select',{class:'pick','aria-label':'냉장고 선택',onchange:function(e){filter=e.target.value;renderResult()}},
+      [h('option',{value:'',text:'전체'})].concat(state.sheets.map(function(s){return h('option',{value:s.name,text:s.name})})));
+    sel.value=filter;
+    box.appendChild(h('div',{class:'pickbar'},[sel]));
+    var total=state.sheets.reduce(function(a,s){return a+s.items.length},0),unsure=state.sheets.reduce(function(a,s){return a+s.items.filter(function(i){return i.unsure}).length},0);
+    var fresh=state.sheets.reduce(function(a,s){return a+s.items.filter(function(i){return i.isNew}).length},0);
+    var miss=state.sheets.reduce(function(a,s){return a+(s.missing||[]).length},0);
+    box.appendChild(h('div',{class:'warnbox',text:'읽은 품목 '+total+'개 중 '+unsure+'개는 글씨가 불확실해 노란색으로 표시했습니다. '+(fresh?'등록되지 않은 새 품목이 '+fresh+'개, ':'')+(miss?'등록됐지만 오늘 표에 없는 품목이 '+miss+'개 있습니다. ':'')+'확인하고 저장하세요. 저장하면 이 이름과 기준 수량이 등록되어, 다음부터는 새로 생기거나 빠진 품목만 알려 줍니다.'+(!editing&&(fresh||unsure||miss)?' 이름이나 기준을 고치려면 오른쪽 위의 "편집"을 누르세요.':'')}));
+    state.sheets.forEach(function(sh,si){
+      if(filter&&sh.name!==filter)return;
+      var tb=h('tbody');
+      sh.items.forEach(function(it,ii){tb.appendChild(row(sh,si,it,ii))});
+      if(editing)enableDrag(tb,sh);
+      var head=h('tr',null,[h('th',{text:'품목'}),h('th',{text:'기준'}),h('th',{text:'현재'}),h('th',{text:'부족'}),h('th',{class:'h-raw',text:'원문'}),h('th')]);
+      var c=h('div',{class:'card'},[
+        h('h2',null,[editing?h('input',{type:'text',class:'nm',value:sh.name,'aria-label':'표 이름',onchange:function(e){sh.name=e.target.value;snap()}}):h('span',{class:'sheet-t',text:sh.name}),
+          editing?h('button',{class:'btn sec',text:'품목 추가',onclick:function(){sh.items.push({name:'',read:'',base:0,cur:0,raw:'',unsure:false,isNew:false});renderResult();snap()}}):null]),
+        h('table',null,[h('thead',null,[head]),tb]),
+        editing?h('div',{class:'note',style:'margin-top:6px',text:'순서 바꾸기: 입력칸이 아닌 빈 곳을 누른 채 끌어 옮기세요. (폰은 길게 누른 뒤 끌기)'}):null,
+        missingBox(sh)]);
+      box.appendChild(c);
+    });
+    var bar=h('div',{class:'row'},[
+      h('button',{class:'btn',id:'save',text:'이 날짜로 저장',onclick:save}),
+      h('button',{class:'btn sec',text:'부족 품목 보기',onclick:function(){show('order')}}),
+      h('span',{class:'note',id:'savemsg'})]);
+    box.appendChild(bar);
+  }
+  function missingBox(sh){
+    if(!sh.missing||!sh.missing.length)return null;
+    var ms=master.sheets.filter(function(s){return s.name===sh.name})[0];
+    var b=h('div',{class:'warnbox',style:'margin-top:10px'},[h('div',{text:editing?'등록돼 있지만 오늘 표에 없는 품목입니다. 메뉴에서 빠진 거라면 "빼기"를 누르세요. 그냥 오늘 적지 않은 거라면 그대로 두세요.':'등록돼 있지만 오늘 표에 없는 품목입니다. 메뉴에서 빠진 거라면 오른쪽 위 "편집"에서 빼 주세요.'})]);
+    sh.missing.forEach(function(n){
+      if(!editing){b.appendChild(h('div',{style:'margin-top:4px'},[h('b',{text:n})]));return}
+      b.appendChild(h('div',{class:'row',style:'margin-top:6px'},[h('b',{text:n}),h('button',{class:'btn sec',text:'메뉴에서 빼기',onclick:function(){
+        if(ms)ms.items=ms.items.filter(function(i){return norm(i.name)!==norm(n)});
+        sh.missing=sh.missing.filter(function(x){return x!==n});renderResult();snap()}})]))});
+    return b}
+  function row(sh,si,it,ii){
+    var need=h('td',{class:'need',text:''});
+    var curIn=h('input',{type:'number',inputmode:'numeric',value:it.cur,'aria-label':it.name+' 현재'});
+    function paint(){curIn.className=it.cur>0?'cur-ok':'cur-zero'}
+    curIn.addEventListener('input',function(){it.cur=num(curIn.value);paint()});
+    curIn.addEventListener('change',function(){it.cur=num(curIn.value);it.unsure=false;tr.className='';upd()});
+    function upd(){var n=shortage(it);need.textContent=n;need.className=n?'need':'zero';paint();snap()}
+    var tr=h('tr',{class:it.unsure?'unsure':''},[
+      h('td',null,[editing?h('input',{type:'text',class:'nm',value:it.name,'aria-label':'품목명',onchange:function(e){it.name=e.target.value;snap()}}):h('span',{class:'ro',text:it.name||'(이름 없음)'}),it.isNew?h('div',null,[h('span',{class:'badge',text:'새 품목'})]):null]),
+      h('td',null,[editing?h('input',{type:'number',inputmode:'numeric',value:it.base,'aria-label':it.name+' 기준',onchange:function(e){it.base=num(e.target.value);upd()}}):h('span',{text:String(it.base)})]),
+      h('td',null,[curIn]),
+      need,
+      h('td',{class:'c-raw raw',text:it.raw}),
+      h('td',null,[editing?h('button',{class:'x',text:'✕','aria-label':'삭제',onclick:function(){sh.items.splice(sh.items.indexOf(it),1);renderResult();snap()}}):null])]);
+    tr._it=it;
+    upd();return tr}
+  function enableDrag(tb,sh){
+    var drag=null,pending=null,sx=0,sy=0,timer=0;
+    function blockScroll(e){if(drag)e.preventDefault()}
+    function begin(tr){drag=tr;tr.classList.add('dragging');if(navigator.vibrate)try{navigator.vibrate(15)}catch(x){}}
+    function move(e){
+      if(pending&&!drag){
+        var dx=Math.abs(e.clientX-sx),dy=Math.abs(e.clientY-sy);
+        if(e.pointerType==='mouse'){if(dx+dy>4){begin(pending);pending=null}}
+        else if(dx+dy>10){cancel()}      // 손가락이 움직이면 스크롤로 보고 취소
+        if(!drag)return}
+      if(!drag)return;
+      var rows=Array.prototype.slice.call(tb.children);
+      for(var i=0;i<rows.length;i++){var r=rows[i];if(r===drag)continue;var b=r.getBoundingClientRect();
+        if(e.clientY>=b.top&&e.clientY<=b.bottom){
+          if(e.clientY<b.top+b.height/2){if(r.previousSibling!==drag)tb.insertBefore(drag,r)}
+          else{if(r.nextSibling!==drag)tb.insertBefore(drag,r.nextSibling)}
+          break}}}
+    function cancel(){clearTimeout(timer);pending=null;detach()}
+    function detach(){document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);document.removeEventListener('touchmove',blockScroll)}
+    function end(){
+      clearTimeout(timer);pending=null;detach();
+      if(!drag)return;drag.classList.remove('dragging');
+      sh.items=Array.prototype.map.call(tb.children,function(r){return r._it}).filter(Boolean);drag=null;snap()}
+    tb.addEventListener('pointerdown',function(e){
+      if(e.button>0)return;
+      if(e.target.closest&&e.target.closest('input,button,textarea,select,a'))return;   // 입력칸·버튼은 제외, 빈 곳만
+      var tr=e.target.closest&&e.target.closest('tr');if(!tr||!tr._it)return;
+      pending=tr;sx=e.clientX;sy=e.clientY;
+      document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+      document.addEventListener('touchmove',blockScroll,{passive:false});
+      if(e.pointerType!=='mouse'){timer=setTimeout(function(){if(pending){begin(pending);pending=null}},380)}
+      else e.preventDefault()});
+    tb.addEventListener('contextmenu',function(e){if(drag||pending)e.preventDefault()})}
+  // ---- save / db
+  async function getDb(){if(db)return db;try{db=await claude.use('db')}catch(e){db=null}return db}
+  async function save(){
+    var m=$('savemsg');var d=await getDb();
+    if(!d){m.textContent='저장소를 쓸 수 없습니다. (로그인 확인) 부족 품목 복사는 가능합니다.';return}
+    try{m.textContent='저장 중…';
+      mergeMaster();
+      await d.doc('stock/'+state.date).set({date:state.date,sheets:state.sheets,memo:state.memo||'',savedAt:Date.now()});
+      await d.doc('master/items').set(master);
+      renderResult();
+      saved=true;(($('savemsg'))||m).textContent=state.date+' 기록을 저장했습니다.'}catch(e){m.textContent='저장 실패: '+((e&&e.message)||'오류')}
+  }
+
+  // ---- order list
+  function orderLines(){var out=[];state.sheets.forEach(function(sh){var l=sh.items.filter(function(i){return shortage(i)>0});if(l.length)out.push({sheet:sh.name,items:l})});return out}
+  function renderOrder(){
+    var v=$('v-order');v.textContent='';
+    var g=orderLines();
+    v.appendChild(h('div',{class:'warnbox',text:'지금은 "기준 − 현재"를 부족분으로 보여 주는 임시 계산입니다. 실제 발주 규칙(요일, 박스 단위, 소진량)은 기록이 쌓이면 반영합니다.'}));
+    if(!state.sheets.length){v.appendChild(h('div',{class:'card',text:'먼저 "금일 재고"에서 사진을 분석하세요.'}));return}
+    if(!g.length){v.appendChild(h('div',{class:'card',text:'부족한 품목이 없습니다.'}));return}
+    var text=state.date+' 발주 필요\n';
+    g.forEach(function(s){text+='\n['+s.sheet+']\n';s.items.forEach(function(i){text+=i.name+' '+shortage(i)+'\n'})});
+    g.forEach(function(s){
+      var tb=h('tbody');s.items.forEach(function(i){tb.appendChild(h('tr',null,[h('td',{text:i.name}),h('td',{class:'need',text:String(shortage(i))}),h('td',{class:'note',text:'기준 '+i.base+' · 현재 '+i.cur})]))});
+      v.appendChild(h('div',{class:'card'},[h('h2',{text:s.sheet}),h('table',null,[tb])]))});
+    var pre=h('pre',{text:text});
+    var cm=h('span',{class:'note'});
+    v.appendChild(h('div',{class:'card'},[h('div',{class:'row'},[h('b',{text:'카톡용 문구'}),h('button',{class:'btn sec',text:'복사',onclick:function(){
+      try{navigator.clipboard.writeText(text).then(function(){cm.textContent='복사했습니다'},function(){cm.textContent='복사가 막혀 있습니다. 아래 글을 직접 선택해 복사하세요'})}catch(e){cm.textContent='복사가 막혀 있습니다. 아래 글을 직접 선택해 복사하세요'}}}),cm]),pre]));
+  }
+
+  // ---- history
+  async function openEditor(x){
+    var d=await getDb();if(!d)return;
+    var rec=JSON.parse(JSON.stringify(x));rec.sheets=sortSheets(rec.sheets);
+    var bg=h('div',{class:'modal-bg'});
+    var box=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':rec.date+' 기록 편집'});
+    function onKey(e){if(e.key==='Escape')close()}
+    function close(){document.removeEventListener('keydown',onKey);if(bg.parentNode)bg.parentNode.removeChild(bg)}
+    bg.addEventListener('mousedown',function(e){if(e.target===bg)close()});
+    document.addEventListener('keydown',onKey);
+    var memo=h('input',{type:'text',class:'memo',value:rec.memo||'',placeholder:'내용입력',maxlength:'300','aria-label':'메모'});
+    memo.addEventListener('input',function(){rec.memo=memo.value});
+    box.appendChild(h('h2',null,[h('span',{text:rec.date+' 기록 편집'})]));
+    box.appendChild(h('div',{class:'row',style:'margin-bottom:6px'},[h('b',{text:'메모'}),memo]));
+    rec.sheets.forEach(function(sh){
+      var tb=h('tbody');
+      sh.items.forEach(function(it){
+        var need=h('td',{text:''});
+        var cur=h('input',{type:'number',inputmode:'numeric',value:it.cur,'aria-label':it.name+' 현재'});
+        var base=h('input',{type:'number',inputmode:'numeric',value:it.base,'aria-label':it.name+' 기준'});
+        function upd(){var n=shortage(it);need.textContent=n;need.className=n?'need':'zero';cur.className=it.cur>0?'cur-ok':'cur-zero'}
+        cur.addEventListener('input',function(){it.cur=num(cur.value);upd()});
+        base.addEventListener('input',function(){it.base=num(base.value);upd()});
+        upd();
+        tb.appendChild(h('tr',null,[h('td',{text:it.name}),h('td',null,[base]),h('td',null,[cur]),need]))});
+      box.appendChild(h('h2',{text:sh.name,style:'margin-top:14px'}));
+      box.appendChild(h('table',null,[h('thead',null,[h('tr',null,[h('th',{text:'품목'}),h('th',{text:'기준'}),h('th',{text:'현재'}),h('th',{text:'부족'})])]),tb]))});
+    var msg=h('span',{class:'note'});
+    var save=h('button',{class:'btn',text:'저장',onclick:async function(){
+      save.disabled=true;msg.textContent='저장 중…';
+      try{await d.doc('stock/'+rec.date).set({date:rec.date,sheets:rec.sheets,memo:rec.memo||'',savedAt:Date.now()});close();loadHist(rec.date)}
+      catch(e){msg.textContent='저장 실패: '+((e&&e.message)||'오류');save.disabled=false}}});
+    box.appendChild(h('div',{class:'row modal-foot'},[save,h('button',{class:'btn sec',text:'취소',onclick:close}),msg]));
+    bg.appendChild(box);document.body.appendChild(bg);
+  }
+  function showRecord(view,x){
+    view.textContent='';
+    var card=h('div',{class:'card'},[h('h2',null,[h('span',{text:x.date+' 기록'}),h('span',{class:'row'},[
+      h('button',{class:'btn sec',text:'이 기록 편집하기',onclick:function(){openEditor(x)}}),
+      h('button',{class:'btn sec',text:'닫기',onclick:function(){view.textContent=''}})])])]);
+    if(x.memo)card.appendChild(h('div',{class:'memo-box',text:'메모: '+x.memo}));
+    sortSheets(x.sheets).forEach(function(sh){
+      var tb=h('tbody');
+      sh.items.forEach(function(it){var n=shortage(it);tb.appendChild(h('tr',null,[
+        h('td',{text:it.name}),h('td',{text:String(it.base)}),
+        h('td',null,[h('span',{class:'cv '+(it.cur>0?'cur-ok':'cur-zero'),text:String(it.cur)})]),
+        h('td',{class:n?'need':'zero',text:String(n)})]))});
+      card.appendChild(h('h2',{text:sh.name,style:'margin-top:14px'}));
+      card.appendChild(h('table',null,[h('thead',null,[h('tr',null,[h('th',{text:'품목'}),h('th',{text:'기준'}),h('th',{text:'현재'}),h('th',{text:'부족'})])]),tb]))});
+    view.appendChild(card);
+    try{card.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}}
+  async function loadHist(openDate){
+    var v=$('v-hist');v.textContent='';var d=await getDb();
+    if(!d){v.appendChild(h('div',{class:'card',text:'저장소를 쓸 수 없습니다.'}));return}
+    var box=h('div',{class:'card'},[h('h2',{text:'저장된 기록'})]);var view=h('div');
+    v.appendChild(box);v.appendChild(view);
+    try{
+      var qs=await d.collection('stock').get();var docs=qs.docs.map(function(x){return x.data()}).sort(function(a,b){return a.date<b.date?1:-1});
+      if(!docs.length){box.appendChild(h('div',{class:'note',text:'아직 저장된 기록이 없습니다.'}));return}
+      docs.forEach(function(x){
+        var n=x.sheets.reduce(function(a,s){return a+s.items.length},0);
+        var act=h('span',{class:'row'});
+        function idle(){act.textContent='';
+          act.appendChild(h('button',{class:'btn sec',text:'보기',onclick:function(){showRecord(view,x)}}));
+          act.appendChild(h('button',{class:'btn sec',text:'삭제',onclick:ask}))}
+        function ask(){act.textContent='';
+          act.appendChild(h('span',{class:'note',text:'이 날짜 기록을 삭제할까요?'}));
+          act.appendChild(h('button',{class:'btn',text:'삭제 확인',onclick:del}));
+          act.appendChild(h('button',{class:'btn sec',text:'취소',onclick:idle}))}
+        async function del(){act.textContent='삭제 중…';try{await d.doc('stock/'+x.date).delete();view.textContent='';loadHist()}catch(e){act.textContent='삭제 실패';setTimeout(idle,1500)}}
+        idle();
+        box.appendChild(h('div',{class:'hist'},[h('span',{text:x.date+' · 표 '+x.sheets.length+'장 · 품목 '+n+'개'}),act]))});
+      if(openDate){var hit=docs.filter(function(x){return x.date===openDate})[0];if(hit)showRecord(view,hit)}
+    }catch(e){box.appendChild(h('div',{class:'note',text:'기록을 불러오지 못했습니다.'}))}
+  }
+
+  masterReady=loadMaster();
+  // ---- boot (restore state after the page reloads)
+  function start(d){if(d&&typeof d.memo==='string'){state.memo=d.memo;$('memo').value=d.memo}
+    if(d&&d.sheets&&d.sheets.length){state.date=d.date||state.date;state.sheets=d.sheets;$('date').value=state.date;renderResult();Promise.resolve(masterReady).then(function(){state.sheets=sortSheets(state.sheets);renderResult()})}}
+  try{window.claude&&window.claude.hot&&window.claude.hot.ready?window.claude.hot.ready(start):start(window.claude&&window.claude.hot&&window.claude.hot.data)}catch(e){}
+})();
+</script>
+</body>
+</html>
