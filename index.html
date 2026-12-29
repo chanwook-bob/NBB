@@ -187,17 +187,18 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
         if(!text)throw {code:'error',message:'AI가 빈 응답을 보냈습니다'+(j.promptFeedback&&j.promptFeedback.blockReason?' ('+j.promptFeedback.blockReason+')':'')};
         return{text:text,truncated:cand.finishReason==='MAX_TOKENS'}}
       last={fail:resp,text:await errText(resp)};
-      if(resp.status!==404)return last;
+      if(resp.status!==404&&resp.status!==503)return last;
     }
     return last}
   async function sample(input,opts){
     opts=opts||{};var p=provider();if(!p||!keyOf(p)){p=await askKey()}
     var imgs=[];for(var n=0;n<(opts.images||[]).length;n++){var bl=opts.images[n];imgs.push({type:bl.type||'image/jpeg',data:await b64(bl)})}
     var r;
-    try{for(var at=0;at<3;at++){r=p==='gemini'?await callGemini(keyOf(p),String(input),imgs):await callClaude(keyOf(p),String(input),imgs);if(r&&r.fail&&r.fail.status===429&&at<2){await new Promise(function(z){setTimeout(z,4000*(at+1))});continue}break}}
+    try{for(var at=0;at<3;at++){r=p==='gemini'?await callGemini(keyOf(p),String(input),imgs):await callClaude(keyOf(p),String(input),imgs);if(r&&r.fail&&(r.fail.status===429||r.fail.status===503||r.fail.status===500)&&at<2){await new Promise(function(z){setTimeout(z,4000*(at+1))});continue}break}}
     catch(e){if(e&&e.code)throw e;throw {code:'network',message:'인터넷 연결 실패 ('+((e&&e.name)||'')+': '+((e&&e.message)||'')+')'}}
     if(r.fail){var st=r.fail.status;
       if(st===401||st===403||(p==='gemini'&&st===400&&/API key/i.test(r.text||''))){localStorage.removeItem(KEY_PREFIX+p);throw {code:'auth',message:'키가 거절되었습니다('+st+'). '+(r.text||'').slice(0,160)+' / 다시 시도하면 키를 새로 묻습니다'}}
+      if(st===503)throw {code:'error',message:'구글 AI 서버가 바쁩니다(503). 잠시 뒤 다시 시도하세요'};
       if(st===429)throw {code:'rate_limited',message:'요청 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요'};
       throw {code:'error',message:'분석 실패('+st+') '+(r.text||'')}}
     return{text:r.text,truncated:!!r.truncated}}
