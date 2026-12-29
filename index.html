@@ -187,7 +187,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
         if(!text)throw {code:'error',message:'AI가 빈 응답을 보냈습니다'+(j.promptFeedback&&j.promptFeedback.blockReason?' ('+j.promptFeedback.blockReason+')':'')};
         return{text:text,truncated:cand.finishReason==='MAX_TOKENS'}}
       last={fail:resp,text:await errText(resp)};
-      if(resp.status!==404&&resp.status!==503)return last;
+      if(resp.status!==404)return last;
     }
     return last}
   async function sample(input,opts){
