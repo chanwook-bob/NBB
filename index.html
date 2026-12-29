@@ -341,9 +341,15 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
       doneN++;$('runmsg').textContent=doneN+' / '+files.length+' 분석 중 (동시에 진행)';
       drawThumbs();
     }));
-    results.forEach(function(x){if(x)out.push(x)});
-    if(out.length){state.sheets=sortSheets(out);saved=false;snap();renderResult()}
-    $('runmsg').textContent=out.length?'분석 완료. 아래에서 틀린 숫자를 고쳐 주세요.':'분석에 실패했습니다. 다시 시도해 주세요.';
+    var okN=0,failN=0;
+    for(var q=0;q<files.length;q++){if(results[q]){out.push(results[q]);okN++}else failN++}
+    if(out.length){
+      var base=saved?[]:state.sheets.slice();
+      out.forEach(function(x){var k=base.findIndex(function(b){return norm(b.name)===norm(x.name)});if(k>=0)base[k]=x;else base.push(x)});
+      state.sheets=sortSheets(base);saved=false;snap();renderResult();
+      // 성공한 사진은 목록에서 치우고, 실패한 사진만 남겨서 다시 분석할 수 있게 한다
+      files=files.filter(function(f,i){if(results[i]){URL.revokeObjectURL(f.url);return false}return true})}
+    $('runmsg').textContent=failN?(okN+'장 성공, '+failN+'장 실패. 성공한 결과는 아래에 저장해 두었습니다. 남은 사진으로 "사진 분석하기"를 다시 누르세요.'):(out.length?'분석 완료. 아래에서 틀린 숫자를 고쳐 주세요.':'분석에 실패했습니다. 다시 시도해 주세요.');
     running=false;drawThumbs();
   });
 
