@@ -187,7 +187,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     try{r=p==='gemini'?await callGemini(keyOf(p),String(input),imgs):await callClaude(keyOf(p),String(input),imgs)}
     catch(e){if(e&&e.code)throw e;throw {code:'network',message:'인터넷 연결을 확인하세요'}}
     if(r.fail){var st=r.fail.status;
-      if(st===401||st===403||(p==='gemini'&&st===400&&/API key/i.test(r.text||''))){localStorage.removeItem(KEY_PREFIX+p);throw {code:'auth',message:'API 키가 올바르지 않습니다. 다시 시도하면 키를 새로 묻습니다'}}
+      if(st===401||st===403||(p==='gemini'&&st===400&&/API key/i.test(r.text||''))){localStorage.removeItem(KEY_PREFIX+p);throw {code:'auth',message:'키가 거절되었습니다('+st+'). '+(r.text||'').slice(0,160)+' / 다시 시도하면 키를 새로 묻습니다'}}
       if(st===429)throw {code:'rate_limited',message:'요청 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요'};
       throw {code:'error',message:'분석 실패('+st+') '+(r.text||'')}}
     return{text:r.text,truncated:!!r.truncated}}
